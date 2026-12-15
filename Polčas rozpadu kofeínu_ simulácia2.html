@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Polčas rozpadu kofeínu: simulácia</title>
+<meta name="claude:search" content="Interaktívna školská simulácia polčasu rozpadu, ktorá z veku, fajčenia, liekov a stravy vypočíta osobný polčas. Žiak vypije energetický nápoj a sleduje, za aký čas z tela zmizne polovica, štvrtina a osmina kofeínu v miligramoch. Graf exponenciálneho poklesu sa prepína na logaritmickú os a kalkulačka počíta čas pomocou logaritmu. Podobné ako PhET simulácie z matematiky a fyziky.">
+<style>
+:root{
+ --bg:#eef3f1;--card:#fbfdfc;--ink:#14262b;--mute:#566b70;--line:#cfdcd9;
+ --curve:#d6336c;--mark:#0f8b8d;--fill:#f2a900;--soft:#e2eeeb;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+ --bg:#0f1b1e;--card:#162428;--ink:#e6f1ef;--mute:#98b0b3;--line:#2b4146;--curve:#ff6b9a;--mark:#3cc9c9;--fill:#ffc53d;--soft:#1d3135}}
+:root[data-theme="dark"]{--bg:#0f1b1e;--card:#162428;--ink:#e6f1ef;--mute:#98b0b3;--line:#2b4146;--curve:#ff6b9a;--mark:#3cc9c9;--fill:#ffc53d;--soft:#1d3135}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next","Segoe UI",system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(24px,4vw,34px);line-height:1.15;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0 0 10px}
+p{margin:0 0 10px;max-width:70ch}
+.lead{color:var(--mute)}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:860px){.grid{grid-template-columns:300px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.drinks{display:grid;gap:8px;margin-bottom:14px}
+.drinks button{font:inherit;text-align:left;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer}
+.drinks button b{display:block}
+.drinks button span{color:var(--mute);font-size:14px}
+.drinks button[aria-pressed="true"]{border-color:var(--fill);background:var(--soft)}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 2px}
+input[type=range]{width:100%;accent-color:var(--mark)}
+input[type=number],input[type=time]{font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.body{display:flex;gap:14px;align-items:flex-end;margin-top:12px}
+.tank{position:relative;width:70px;height:200px;border:2px solid var(--ink);border-radius:8px 8px 16px 16px;overflow:hidden;background:var(--soft);flex:none}
+.liq{position:absolute;left:0;right:0;bottom:0;background:var(--fill);height:100%;transition:height .15s linear}
+.tick{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink);opacity:.55;font-size:11px}
+.tick i{position:absolute;right:3px;top:1px;font-style:normal;background:var(--card);padding:0 3px;border-radius:3px;color:var(--ink)}
+.read{flex:1;min-width:0}
+.big{font-size:34px;font-weight:700;line-height:1;color:var(--ink)}
+.big small{font-size:16px;font-weight:500;color:var(--mute)}
+.stat{color:var(--mute);font-size:14px;margin-top:6px}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.btn{font:inherit;font-weight:600;padding:8px 16px;border-radius:10px;border:0;background:var(--mark);color:#fff;cursor:pointer}
+.btn.alt{background:var(--soft);color:var(--ink);border:1.5px solid var(--line)}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{font:inherit;padding:7px 12px;border:0;background:var(--card);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+.chart{overflow-x:auto}
+svg{display:block;width:100%;height:auto;min-width:460px}
+svg text{fill:var(--mute);font-size:12px;font-family:inherit}
+.formula{font-size:20px;font-weight:600;text-align:center;padding:12px;background:var(--soft);border-radius:10px;margin:8px 0}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.on td{background:var(--soft);font-weight:600}
+tr.cur td{box-shadow:inset 3px 0 0 var(--curve)}
+.inv{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.inv>div{flex:1;min-width:150px}
+.ans{font-size:18px;margin-top:10px}
+.sec{margin-top:14px}
+.note{font-size:14px;color:var(--mute)}
+input[type=text],select{font:inherit;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+input:disabled{opacity:.5}
+.pf{display:grid;gap:4px 14px;grid-template-columns:1fr}
+@media(min-width:700px){.pf{grid-template-columns:1fr 1fr}.pf .w{grid-column:1/-1}}
+#ptbl td:last-child,#ptbl th:last-child{text-align:left;white-space:normal}
+#ptbl td:nth-child(2),#ptbl th:nth-child(2){text-align:center}
+</style>
+</head>
+<body>
+<main>
+ <h1>Kedy z tela zmizne kofeín?</h1>
+ <p class="lead">Vypil si energetický nápoj. Telo kofeín odbúrava tak, že každých pár hodín ho zostane polovica. Posúvaj čas a sleduj, ako klesá množstvo v tele. Potom zistíš, kde sa v tom skrýva logaritmus.</p>
+
+ <section class="card" id="prof" style="margin-bottom:14px">
+  <h2>Tvoj osobný polčas</h2>
+  <p>Vyplň údaje o sebe. Základný polčas dospelého je 5 hodín a každý údaj ho predĺži alebo skráti. Výsledok sa hneď použije v simulácii nižšie.</p>
+  <div class="pf">
+   <div><label for="age">Vek (roky)</label><input type="number" id="age" min="1" max="100" value="15"></div>
+   <div><label for="smoke">Fajčíš?</label><select id="smoke"><option value="0">Nie</option><option value="1">Áno</option></select></div>
+   <div class="w"><label for="drug">Lieky, ktoré užívaš (názvy oddeľ čiarkou)</label><input type="text" id="drug" placeholder="napr. ciprofloxacín, sertralín"></div>
+   <div class="w"><label for="food">Čo si jedol/a ráno?</label><input type="text" id="food" placeholder="napr. ovsená kaša, brokolica"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fasted"> Nič som nejedol/a</label></div>
+  </div>
+  <div class="formula" id="pres"></div>
+  <div class="tablewrap"><table id="ptbl"></table></div>
+  <p class="note" style="margin-top:8px">Je to zjednodušený model na učenie, nie zdravotná rada. Skutočný polčas závisí aj od génov a ďalších vecí. O svojich liekoch sa vždy radšej poraď s lekárom alebo lekárnikom.</p>
+ </section>
+
+ <div class="grid">
+  <section class="card" aria-label="Nastavenia">
+   <h2>1. Čo si vypil?</h2>
+   <div class="drinks" id="drinks"></div>
+   <label for="dose">Dávka kofeínu (mg)</label>
+   <input type="number" id="dose" min="10" max="600" step="5" value="160">
+   <label for="half">Polčas kofeínu: <b id="halfv">5</b> h</label>
+   <input type="range" id="half" min="1.5" max="16" step="0.1" value="5">
+   <label for="start">Vypil si o</label>
+   <input type="time" id="start" value="16:00">
+   <p class="note" style="margin-top:12px">Polčas je čas, za ktorý z látky zostane presne polovica. U dospelého človeka je pri kofeíne zvyčajne okolo 5 hodín, u každého trochu iný.</p>
+  </section>
+
+  <section class="card" aria-label="Simulácia">
+   <h2>2. Sleduj, koľko ostáva v tele</h2>
+   <div class="controls">
+    <button class="btn" id="play">▶ Spustiť</button>
+    <button class="btn alt" id="reset">Od začiatku</button>
+    <div class="seg" role="group" aria-label="Typ osi y">
+     <button id="lin" aria-pressed="true">Obyčajná os</button>
+     <button id="log" aria-pressed="false">Logaritmická os</button>
+    </div>
+   </div>
+   <label for="t">Čas od vypitia: <b id="tv">0</b> h (<span id="clock">16:00</span>)</label>
+   <input type="range" id="t" min="0" max="30" step="0.1" value="0">
+   <div class="body">
+    <div class="tank" id="tank" aria-hidden="true"><div class="liq" id="liq"></div></div>
+    <div class="read">
+     <div class="big"><span id="mg">160</span> <small>mg v tele</small></div>
+     <div class="stat" id="pct"></div>
+     <div class="stat" id="nhl"></div>
+    </div>
+   </div>
+   <div class="chart sec"><svg id="chart" viewBox="0 0 640 340" role="img" aria-label="Graf poklesu množstva kofeínu v čase"></svg></div>
+   <p class="note" id="axnote"></p>
+  </section>
+ </div>
+
+ <section class="card sec">
+  <h2>3. Tabuľka polčasov</h2>
+  <div class="tablewrap"><table id="tbl"></table></div>
+  <p class="note" style="margin-top:8px">Každý riadok je o jednu polovicu menej. Čas rastie rovnomerne (po 5 hodín), ale množstvo sa vždy delí dvomi. To je exponenciálny pokles.</p>
+ </section>
+
+ <section class="card sec">
+  <h2>4. Kde je v tom logaritmus?</h2>
+  <p>Množstvo kofeínu po čase <i>t</i> vypočítame takto:</p>
+  <div class="formula" id="f1"></div>
+  <p>Teraz otočíme otázku: <b>za aký čas klesne kofeín na zvolené množstvo?</b> Presne to robí logaritmus, pretože hľadáme, koľkokrát sme museli deliť dvomi.</p>
+  <div class="inv">
+   <div><label for="goal">Chcem, aby v tele ostalo (mg)</label><input type="number" id="goal" min="1" step="1" value="20"></div>
+  </div>
+  <div class="formula" id="f2"></div>
+  <div class="ans" id="ans"></div>
+  <p class="note" style="margin-top:10px">Zapamätaj si: <b>log₂ 8 = 3</b>, lebo 2³ = 8. Ak zo 160 mg chceš 20 mg, dávku si musel vydeliť 8, teda polovicu si vzal 3-krát. Logaritmus ti povie počet polčasov, a ten vynásobíš dĺžkou polčasu.</p>
+ </section>
+</main>
+
+<script>
+(function(){
+ var drinks=[
+  {n:"Energetický nápoj 250 ml",d:"asi 80 mg kofeínu",mg:80},
+  {n:"Energetický nápoj 500 ml",d:"asi 160 mg kofeínu",mg:160},
+  {n:"Káva (espresso dvojité)",d:"asi 125 mg kofeínu",mg:125},
+  {n:"Cola 0,5 l",d:"asi 50 mg kofeínu",mg:50}
+ ];
+ var $=function(i){return document.getElementById(i)};
+ var A0=160,T=5,t=0,useLog=false,timer=null;
+ var fmt=function(x,d){return x.toLocaleString("sk-SK",{minimumFractionDigits:d||0,maximumFractionDigits:d===undefined?1:d})};
+ var NS="http://www.w3.org/2000/svg";
+
+ // drinks
+ var dw=$("drinks");
+ drinks.forEach(function(o,i){
+  var b=document.createElement("button");
+  b.innerHTML="<b>"+o.n+"</b><span>"+o.d+"</span>";
+  b.setAttribute("aria-pressed",i===1?"true":"false");
+  b.onclick=function(){
+   $("dose").value=o.mg;
+   Array.prototype.forEach.call(dw.children,function(c){c.setAttribute("aria-pressed","false")});
+   b.setAttribute("aria-pressed","true");
+   read();
+  };
+  dw.appendChild(b);
+ });
+
+ function amt(x){return A0*Math.pow(.5,x/T)}
+ function frac(n){return n===0?"1":"1/"+Math.pow(2,n)}
+ function clock(h){
+  var p=($("start").value||"16:00").split(":");
+  var m=(+p[0]*60+ +p[1]+Math.round(h*60))%1440;
+  var hh=Math.floor(m/60),mm=m%60;
+  return (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;
+ }
+ function read(){
+  A0=Math.max(10,+$("dose").value||160);
+  T=+$("half").value;
+  $("halfv").textContent=fmt(T);
+  $("t").max=6*T;
+  if(t>6*T)t=6*T;
+  $("t").value=t;
+  draw();
+ }
+
+ function el(n,a,txt){
+  var e=document.createElementNS(NS,n);
+  for(var k in a)e.setAttribute(k,a[k]);
+  if(txt!==undefined)e.textContent=txt;
+  return e;
+ }
+
+ function draw(){
+  var L=58,R=16,Tp=14,B=44,W=640,H=340,pw=W-L-R,ph=H-Tp-B,tmax=6*T;
+  var svg=$("chart");svg.innerHTML="";
+  var X=function(h){return L+h/tmax*pw};
+  var Y=function(a){
+   var f=a/A0;
+   var v=useLog?(Math.log(f)/Math.LN2+7)/7:f;
+   return Tp+ph*(1-Math.max(0,v));
+  };
+  // gridlines at halves
+  for(var n=0;n<=6;n++){
+   var a=A0/Math.pow(2,n);
+   svg.appendChild(el("line",{x1:L,x2:W-R,y1:Y(a),y2:Y(a),stroke:"var(--line)","stroke-width":1}));
+   svg.appendChild(el("text",{x:L-6,y:Y(a)+4,"text-anchor":"end"},fmt(a,a<10?1:0)));
+   svg.appendChild(el("line",{x1:X(n*T),x2:X(n*T),y1:Tp,y2:Tp+ph,stroke:"var(--line)","stroke-width":1}));
+   svg.appendChild(el("text",{x:X(n*T),y:H-24,"text-anchor":"middle"},fmt(n*T)+" h"));
+  }
+  svg.appendChild(el("text",{x:L+pw/2,y:H-6,"text-anchor":"middle"},"čas od vypitia (hodiny)"));
+  svg.appendChild(el("text",{x:14,y:Tp+ph/2,"text-anchor":"middle",transform:"rotate(-90 14 "+(Tp+ph/2)+")"},"kofeín v tele (mg)"));
+  // curve
+  var d="";
+  for(var i=0;i<=120;i++){var h=tmax*i/120;d+=(i?"L":"M")+X(h).toFixed(1)+" "+Y(amt(h)).toFixed(1)}
+  svg.appendChild(el("path",{d:d,fill:"none",stroke:"var(--curve)","stroke-width":3}));
+  // half-life markers
+  for(n=0;n<=6;n++){
+   var pa=amt(n*T);
+   svg.appendChild(el("circle",{cx:X(n*T),cy:Y(pa),r:5,fill:t>=n*T-1e-9?"var(--mark)":"var(--card)",stroke:"var(--mark)","stroke-width":2}));
+  }
+  // current
+  var ca=amt(t);
+  svg.appendChild(el("line",{x1:X(t),x2:X(t),y1:Tp,y2:Tp+ph,stroke:"var(--ink)","stroke-width":1.5,"stroke-dasharray":"4 4"}));
+  svg.appendChild(el("circle",{cx:X(t),cy:Y(ca),r:7,fill:"var(--curve)",stroke:"var(--card)","stroke-width":2}));
+
+  // readouts
+  var f=ca/A0;
+  $("mg").textContent=fmt(ca,ca<10?1:0);
+  $("pct").textContent="To je "+fmt(f*100,f<.1?1:0)+" % pôvodnej dávky ("+fmt(A0-ca,0)+" mg už telo odbúralo).";
+  $("nhl").textContent="Prešlo "+fmt(t/T,2)+" polčasu.";
+  $("tv").textContent=fmt(t);
+  $("clock").textContent=clock(t);
+  $("liq").style.height=(f*100)+"%";
+  // tank ticks
+  var tk=$("tank");Array.prototype.slice.call(tk.querySelectorAll(".tick")).forEach(function(x){x.remove()});
+  [1,2,3].forEach(function(k){
+   var e=document.createElement("div");e.className="tick";
+   e.style.bottom=(100/Math.pow(2,k))+"%";
+   e.innerHTML="<i>1/"+Math.pow(2,k)+"</i>";tk.appendChild(e);
+  });
+  $("axnote").textContent=useLog
+   ?"Na logaritmickej osi je každá ďalšia polovica o rovnaký kúsok nižšie. Preto sa krivka zmenila na priamku."
+   :"Na obyčajnej osi krivka klesá najprv strmo a potom sa pomaly blíži k nule, ale nikdy ju celkom nedosiahne.";
+
+  // table
+  var h2="<tr><th>Polčas</th><th>Čas</th><th>Hodina</th><th>Zlomok</th><th>Kofeín</th></tr>";
+  for(n=0;n<=6;n++){
+   var on=t>=n*T-1e-9, cur=on&&(n===6||t<(n+1)*T-1e-9);
+   var aa=A0/Math.pow(2,n);
+   h2+="<tr class='"+(on?"on":"")+(cur?" cur":"")+"'><td>"+n+"</td><td>"+fmt(n*T)+" h</td><td>"+clock(n*T)+"</td><td>"+frac(n)+"</td><td>"+fmt(aa,aa<10?2:1)+" mg</td></tr>";
+  }
+  $("tbl").innerHTML=h2;
+
+  // formulas
+  $("f1").innerHTML="A(t) = "+fmt(A0)+" · (½)<sup>t / "+fmt(T)+"</sup>";
+  var g=Math.max(.01,+$("goal").value||20);
+  if(g>=A0){
+   $("f2").innerHTML="Cieľ musí byť menší ako počiatočná dávka ("+fmt(A0)+" mg).";
+   $("ans").textContent="";
+  }else{
+   var tt=T*Math.log(A0/g)/Math.LN2;
+   $("f2").innerHTML="t = "+fmt(T)+" · log<sub>2</sub>("+fmt(A0)+" / "+fmt(g)+") = "+fmt(T)+" · "+fmt(Math.log(A0/g)/Math.LN2,2)+" = "+fmt(tt,1)+" h";
+   var hh=Math.floor(tt),mm=Math.round((tt-hh)*60);
+   $("ans").innerHTML="Kofeín klesne na <b>"+fmt(g)+" mg</b> za asi <b>"+hh+" h "+mm+" min</b>, teda o <b>"+clock(tt)+"</b>.";
+  }
+ }
+
+ function setT(v){t=Math.min(6*T,Math.max(0,v));$("t").value=t;draw()}
+ $("t").oninput=function(){t=+this.value;draw()};
+ ["dose","half","start","goal"].forEach(function(i){$(i).oninput=read});
+ $("lin").onclick=function(){useLog=false;$("lin").setAttribute("aria-pressed","true");$("log").setAttribute("aria-pressed","false");draw()};
+ $("log").onclick=function(){useLog=true;$("log").setAttribute("aria-pressed","true");$("lin").setAttribute("aria-pressed","false");draw()};
+ function stop(){if(timer){clearInterval(timer);timer=null}$("play").textContent="▶ Spustiť"}
+ $("play").onclick=function(){
+  if(timer){stop();return}
+  if(t>=6*T-1e-9)setT(0);
+  $("play").textContent="⏸ Pauza";
+  timer=setInterval(function(){
+   setT(t+T/120);
+   if(t>=6*T-1e-9)stop();
+  },40);
+ };
+ $("reset").onclick=function(){stop();setT(0)};
+ function norm(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")}
+ function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+ var DR=[
+  {k:["ciprofloxacin","cipro","ciprinol"],f:1.6,t:"antibiotikum (fluorochinolón), spomaľuje pečeňový enzým a kofeín zostáva dlhšie"},
+  {k:["norfloxacin"],f:1.5,t:"antibiotikum (fluorochinolón), spomaľuje odbúravanie kofeínu"},
+  {k:["enoxacin"],f:3,t:"antibiotikum (fluorochinolón), silno spomaľuje odbúravanie kofeínu"},
+  {k:["fluvoxamin","fevarin","luvox"],f:4,t:"antidepresívum, veľmi silno spomaľuje odbúravanie kofeínu"},
+  {k:["sertralin","fluoxetin","citalopram","escitalopram","paroxetin","venlafaxin","amitriptylin","mirtazapin"],f:1.05,t:"antidepresívum, na kofeín pôsobí len veľmi slabo"},
+  {k:["amoxicilin","penicilin","augmentin","azitromycin","klaritromycin","cefalexin","doxycyklin"],f:1,t:"antibiotikum, kofeín prakticky neovplyvňuje"},
+  {k:["antikoncepc","yasmin","jeanine","etinylestradiol","estradiol"],f:1.7,t:"hormonálna antikoncepcia, polčas sa predĺži takmer dvojnásobne"},
+  {k:["ibuprofen","paralen","paracetamol","aspirin","panadol"],f:1,t:"bežný liek proti bolesti, polčas kofeínu nemení"}
+ ];
+ var FD=[
+  {k:["brokolic","kapust","karfiol","ruzickov"],n:"kapustová zelenina",f:.85,t:"zrýchľuje pečeňový enzým, polčas je o niečo kratší"},
+  {k:["grep","grapefruit"],n:"grapefruit",f:1.15,t:"mierne spomaľuje odbúravanie kofeínu"},
+  {k:["grilov","ugen","na grile"],n:"grilované mäso",f:.9,t:"mierne zrýchľuje odbúravanie"}
+ ];
+ function profile(){
+  var rows=[],F=1;
+  function add(l,f,t){rows.push([l,f,t]);F*=f}
+  var age=Math.max(1,+$("age").value||15);
+  var fa=age<12?.8:(age>=65?1.3:1);
+  add("Vek: "+age+" r.",fa,fa<1?"deti odbúravajú kofeín o niečo rýchlejšie":fa>1?"u starších ľudí je odbúravanie pomalšie":"bežné odbúravanie");
+  var sm=$("smoke").value==="1";
+  add(sm?"Fajčenie: áno":"Fajčenie: nie",sm?.55:1,sm?"dym zrýchľuje pečeňový enzým, polčas je asi o polovicu kratší":"bez vplyvu");
+  var raw=$("drug").value.split(/[,;]+/).map(function(s){return s.trim()}).filter(Boolean);
+  if(!raw.length)add("Lieky: žiadne",1,"bez vplyvu");
+  raw.forEach(function(r){
+   var tk=norm(r),m=null;
+   DR.forEach(function(d){if(!m&&d.k.some(function(k){return tk.indexOf(k)>-1}))m=d});
+   if(m)add("Liek: "+r,m.f,m.t);
+   else if(tk.indexOf("antibiot")>-1||tk.indexOf("antidepres")>-1)add("Liek: "+r,1,"napíš presný názov lieku, nie každé antibiotikum alebo antidepresívum kofeín ovplyvňuje");
+   else add("Liek: "+r,1,"tento liek nepoznám, nepočítam ho");
+  });
+  var fs=$("fasted").checked;
+  $("food").disabled=fs;
+  if(fs)add("Raňajky: nič",1,"na lačno sa kofeín vstrebe rýchlejšie, ale polčas sa nezmení");
+  else{
+   var fd=norm($("food").value),hit=0;
+   FD.forEach(function(d){if(d.k.some(function(k){return fd.indexOf(k)>-1})){add("Strava: "+d.n,d.f,d.t);hit=1}});
+   if(!hit)add("Raňajky: "+($("food").value.trim()||"nezadané"),1,"nič, čo by polčas výrazne menilo");
+  }
+  var P=Math.round(Math.min(16,Math.max(1.5,5*F))*10)/10;
+  $("half").value=P;
+  var h="<tr><th>Údaj</th><th>Násobok</th><th>Prečo</th></tr>";
+  rows.forEach(function(r){h+="<tr><td>"+esc(r[0])+"</td><td>× "+fmt(r[1],2)+"</td><td>"+esc(r[2])+"</td></tr>"});
+  $("ptbl").innerHTML=h;
+  $("pres").innerHTML="Tvoj polčas = 5 h × "+fmt(F,2)+" = <b>"+fmt(P,1)+" h</b>";
+  read();
+ }
+ ["age","smoke","drug","food","fasted"].forEach(function(i){$(i).oninput=profile;$(i).onchange=profile});
+ profile();
+})();
+</script>
+</body>
+</html>
