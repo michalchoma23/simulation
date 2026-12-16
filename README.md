@@ -1,3 +1,3 @@
 # simulation
 physics and math simulations
-<a href="Polčas rozpadu kofeínu_ simulácia2.html">Spustiť simuláciu</a>
+<a href="michalchoma23.github.io/simulation/Polčas rozpadu kofeínu_ simulácia2.html">Polčas rozpadu kofeínu</a>
